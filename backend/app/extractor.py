@@ -82,9 +82,16 @@ def parse_row(row):
     }
 
 
-def extract(pdf_path):
+def open_pdf(source):
+    """Open a PDF from a file path or from bytes already in memory."""
+    if isinstance(source, bytes):
+        return pymupdf.open(stream=source, filetype="pdf")
+    return pymupdf.open(source)
+
+
+def extract(source):
     results = {}
-    with pymupdf.open(pdf_path) as doc:
+    with open_pdf(source) as doc:
         for page_number, page in enumerate(doc, start=1):
             for row in group_rows(page.get_text("words")):
                 parsed = parse_row(row)
