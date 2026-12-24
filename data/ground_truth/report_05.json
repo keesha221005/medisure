@@ -1,0 +1,36 @@
+{
+  "layout": 2,
+  "test_date": "2026-10-07",
+  "results": {
+    "hdl": {
+      "value": 59.0,
+      "unit": "mg/dL",
+      "reference": "> 40"
+    },
+    "ldl": {
+      "value": 168.0,
+      "unit": "mg/dL",
+      "reference": "< 100"
+    },
+    "fasting_glucose": {
+      "value": 178.0,
+      "unit": "mg/dL",
+      "reference": "70 - 99"
+    },
+    "hba1c": {
+      "value": 8.8,
+      "unit": "%",
+      "reference": "4.0 - 5.6"
+    },
+    "creatinine": {
+      "value": 1.8,
+      "unit": "mg/dL",
+      "reference": "0.60 - 1.30"
+    },
+    "alt": {
+      "value": 48.0,
+      "unit": "U/L",
+      "reference": "7 - 56"
+    }
+  }
+}

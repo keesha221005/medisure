@@ -1,0 +1,36 @@
+{
+  "layout": 1,
+  "test_date": "2026-09-28",
+  "results": {
+    "hemoglobin": {
+      "value": 17.4,
+      "unit": "g/dL",
+      "reference": "12.0 - 17.0"
+    },
+    "hdl": {
+      "value": 63.0,
+      "unit": "mg/dL",
+      "reference": "> 40"
+    },
+    "ldl": {
+      "value": 157.0,
+      "unit": "mg/dL",
+      "reference": "< 100"
+    },
+    "fasting_glucose": {
+      "value": 148.0,
+      "unit": "mg/dL",
+      "reference": "70 - 99"
+    },
+    "hba1c": {
+      "value": 6.5,
+      "unit": "%",
+      "reference": "4.0 - 5.6"
+    },
+    "alt": {
+      "value": 77.0,
+      "unit": "U/L",
+      "reference": "7 - 56"
+    }
+  }
+}

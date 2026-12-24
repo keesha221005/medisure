@@ -1,0 +1,46 @@
+{
+  "layout": 2,
+  "test_date": "2026-02-07",
+  "results": {
+    "hemoglobin": {
+      "value": 13.5,
+      "unit": "g/dL",
+      "reference": "12.0 - 17.0"
+    },
+    "total_cholesterol": {
+      "value": 134.0,
+      "unit": "mg/dL",
+      "reference": "< 200"
+    },
+    "hdl": {
+      "value": 37.0,
+      "unit": "mg/dL",
+      "reference": "> 40"
+    },
+    "ldl": {
+      "value": 151.0,
+      "unit": "mg/dL",
+      "reference": "< 100"
+    },
+    "fasting_glucose": {
+      "value": 130.0,
+      "unit": "mg/dL",
+      "reference": "70 - 99"
+    },
+    "hba1c": {
+      "value": 5.6,
+      "unit": "%",
+      "reference": "4.0 - 5.6"
+    },
+    "creatinine": {
+      "value": 1.38,
+      "unit": "mg/dL",
+      "reference": "0.60 - 1.30"
+    },
+    "alt": {
+      "value": 91.0,
+      "unit": "U/L",
+      "reference": "7 - 56"
+    }
+  }
+}
