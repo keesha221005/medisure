@@ -1,122 +1,134 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+const TESTS = [
+  ['hemoglobin', 'Hemoglobin', 'g/dL'],
+  ['total_cholesterol', 'Total cholesterol', 'mg/dL'],
+  ['hdl', 'HDL', 'mg/dL'],
+  ['ldl', 'LDL', 'mg/dL'],
+  ['fasting_glucose', 'Fasting glucose', 'mg/dL'],
+  ['hba1c', 'HbA1c', '%'],
+  ['creatinine', 'Creatinine', 'mg/dL'],
+  ['alt', 'ALT', 'U/L'],
+]
+
+export default function App() {
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [confirmed, setConfirmed] = useState(null)
+
+  async function handleUpload(event) {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+    setRows(null)
+    setConfirmed(null)
+    setLoading(true)
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const response = await fetch('/api/reports', { method: 'POST', body })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.detail || 'Upload failed. Is the API running?')
+      setRows(
+        TESTS.map(([key, label, unit]) => {
+          const found = data.results[key]
+          return {
+            key,
+            label,
+            unit: found?.unit ?? unit,
+            reference: found?.reference ?? '',
+            original: found ? String(found.value) : '',
+            value: found ? String(found.value) : '',
+          }
+        }),
+      )
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function updateValue(key, value) {
+    setConfirmed(null)
+    setRows(rows.map((row) => (row.key === key ? { ...row, value } : row)))
+  }
+
+  function sourceOf(row) {
+    if (row.value === '') return 'Not available'
+    if (row.value === row.original) return 'From report'
+    return row.original === '' ? 'Entered manually' : 'Edited'
+  }
+
+  function handleConfirm(event) {
+    event.preventDefault()
+    setConfirmed(
+      rows
+        .filter((row) => row.value !== '')
+        .map((row) => ({
+          test: row.key,
+          value: Number(row.value),
+          unit: row.unit,
+          source: sourceOf(row),
+        })),
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main>
+      <h1>MediSure AI</h1>
+      <p>Upload a lab report (PDF), check each value, then confirm.</p>
+      <input type="file" accept="application/pdf" onChange={handleUpload} disabled={loading} />
+      {loading && <p>Reading report…</p>}
+      {error && <p className="error">{error}</p>}
 
-      <div className="ticks"></div>
+      {rows && (
+        <form onSubmit={handleConfirm}>
+          <table>
+            <thead>
+              <tr>
+                <th>Test</th>
+                <th>Value</th>
+                <th>Unit</th>
+                <th>Reference</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.key}>
+                  <td>{row.label}</td>
+                  <td>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      aria-label={row.label}
+                      value={row.value}
+                      onChange={(e) => updateValue(row.key, e.target.value)}
+                    />
+                  </td>
+                  <td>{row.unit}</td>
+                  <td>{row.reference}</td>
+                  <td>{sourceOf(row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button type="submit" disabled={rows.every((row) => row.value === '')}>
+            Confirm values
+          </button>
+        </form>
+      )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {confirmed && (
+        <>
+          <h2>Confirmed (not saved yet)</h2>
+          <pre>{JSON.stringify(confirmed, null, 2)}</pre>
+        </>
+      )}
+    </main>
   )
 }
-
-export default App
