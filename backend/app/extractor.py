@@ -20,6 +20,9 @@ ALIASES = {
 UNITS = {"g/dl": "g/dL", "mg/dl": "mg/dL", "%": "%", "u/l": "U/L"}
 NUMBER = re.compile(r"^\d+(\.\d+)?$")
 
+JOINED_RANGE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)?$")
+# Spellings that OCR produces when it misreads a name.
+OCR_SPELLINGS = {"hbaic": "hba1c", "hbalc": "hba1c", "(hbaic)": "(hba1c)", "(hbalc)": "(hba1c)"}
 
 def group_rows(words, tolerance):
     """Group words that sit on the same horizontal line, ordered left to right."""
@@ -35,6 +38,7 @@ def group_rows(words, tolerance):
 def match_name(texts):
     """Return (test key, number of words used) if the row starts with a test name."""
     cleaned = [t.rstrip(":").lower() for t in texts]
+    cleaned = [OCR_SPELLINGS.get(t, t) for t in cleaned]
     best = None
     for key, names in ALIASES.items():
         for name in names:
@@ -53,6 +57,10 @@ def match_name(texts):
 
 def split_reference(texts):
     """Find the reference range. Return (text, indexes of the words it uses)."""
+    for i, token in enumerate(texts):
+        joined = JOINED_RANGE.match(token)
+        if joined:
+            return f"{joined[1]} - {joined[2]}", {i}
     for i, token in enumerate(texts):
         chunk = [t.rstrip(")") for t in texts[i:i + 3]]
         if len(chunk) == 3 and chunk[1] == "-" and NUMBER.match(chunk[0]) and NUMBER.match(chunk[2]):

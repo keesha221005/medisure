@@ -36,3 +36,11 @@ def test_missing_result_is_not_guessed():
 
 def test_two_possible_values_are_not_guessed():
     assert parse_row(make_row("ALT 40 45 U/L 7 - 56")) is None
+
+
+
+def test_ocr_misreading_of_hba1c_and_joined_range():
+    key, data = parse_row(make_row("HbAic 7.2 % 4.0-5.6"))
+    assert key == "hba1c"
+    assert data["value"] == 7.2
+    assert data["reference"] == "4.0 - 5.6"
