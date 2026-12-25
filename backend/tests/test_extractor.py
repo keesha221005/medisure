@@ -38,9 +38,31 @@ def test_two_possible_values_are_not_guessed():
     assert parse_row(make_row("ALT 40 45 U/L 7 - 56")) is None
 
 
-
 def test_ocr_misreading_of_hba1c_and_joined_range():
     key, data = parse_row(make_row("HbAic 7.2 % 4.0-5.6"))
     assert key == "hba1c"
     assert data["value"] == 7.2
     assert data["reference"] == "4.0 - 5.6"
+
+
+def test_ocr_damaged_rows():
+    rows = [
+        "Glycosylated Hb (HbA1c) 4.0-5.6 % 5.0",
+        "Glycosylated Hb (HbA1c) 4.0 -5.6 % 9.0",
+        "HbAi1c 8.6 % 4.0-5.6",
+        "Glycated Hemoglobin: 7.8% (Ref: 4.0 - 5.6)",
+    ]
+    for text, value in zip(rows, [5.0, 9.0, 8.6, 7.8]):
+        key, data = parse_row(make_row(text))
+        assert (key, data["value"], data["reference"]) == ("hba1c", value, "4.0 - 5.6")
+
+
+def test_lost_dash_and_unit_letter():
+    _, data = parse_row(make_row("Hemoglobin 15.6 g/dL 12.0 17.0"))
+    assert (data["value"], data["reference"]) == (15.6, "12.0 - 17.0")
+    _, data = parse_row(make_row("Hb 12.0 - 17.0 g/d 15.6"))
+    assert data["unit"] == "g/dL"
+
+
+def test_lost_dash_and_unit_together_is_not_guessed():
+    assert parse_row(make_row("Hemoglobin 11.4 12.0 17.0")) is None

@@ -19,10 +19,12 @@ ALIASES = {
 }
 UNITS = {"g/dl": "g/dL", "mg/dl": "mg/dL", "%": "%", "u/l": "U/L"}
 NUMBER = re.compile(r"^\d+(\.\d+)?$")
-
 JOINED_RANGE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)?$")
-# Spellings that OCR produces when it misreads a name.
-OCR_SPELLINGS = {"hbaic": "hba1c", "hbalc": "hba1c", "(hbaic)": "(hba1c)", "(hbalc)": "(hba1c)"}
+# Spellings that OCR produces when it misreads a name or a unit.
+HBA1C_MISREAD = re.compile(r"^(\(?)hba[il1]{1,2}c(\)?)$")
+UNIT_MISREADS = {"g/d": "g/dL"}
+VALUE_WITH_PERCENT = re.compile(r"^(\d+(?:\.\d+)?)%$")
+
 
 def group_rows(words, tolerance):
     """Group words that sit on the same horizontal line, ordered left to right."""
@@ -38,7 +40,7 @@ def group_rows(words, tolerance):
 def match_name(texts):
     """Return (test key, number of words used) if the row starts with a test name."""
     cleaned = [t.rstrip(":").lower() for t in texts]
-    cleaned = [OCR_SPELLINGS.get(t, t) for t in cleaned]
+    cleaned = [HBA1C_MISREAD.sub(r"\1hba1c\2", t) for t in cleaned]
     best = None
     for key, names in ALIASES.items():
         for name in names:
@@ -48,7 +50,7 @@ def match_name(texts):
                 continue
             following = texts[size]
             # The name must be followed by data, not by more name words.
-            if not (NUMBER.match(following) or following in ("<", ">")):
+            if not (NUMBER.match(following) or JOINED_RANGE.match(following) or following in ("<", ">")):
                 continue
             if best is None or size > best[1]:
                 best = (key, size)
@@ -61,16 +63,42 @@ def split_reference(texts):
         joined = JOINED_RANGE.match(token)
         if joined:
             return f"{joined[1]} - {joined[2]}", {i}
-    for i, token in enumerate(texts):
         chunk = [t.rstrip(")") for t in texts[i:i + 3]]
+        # "4.0 -5.6": the dash stuck to the second number.
+        if len(chunk) > 1 and NUMBER.match(chunk[0]) and chunk[1].startswith("-") and NUMBER.match(chunk[1][1:]):
+            return f"{chunk[0]} - {chunk[1][1:]}", {i, i + 1}
         if len(chunk) == 3 and chunk[1] == "-" and NUMBER.match(chunk[0]) and NUMBER.match(chunk[2]):
             return f"{chunk[0]} - {chunk[2]}", {i, i + 1, i + 2}
         if token in ("<", ">") and len(chunk) > 1 and NUMBER.match(chunk[1]):
             return f"{token} {chunk[1]}", {i, i + 1}
+    return range_without_dash(texts)
+
+
+def range_without_dash(texts):
+    """OCR sometimes drops the dash. Accept only if the row is unambiguous."""
+    numbers = [i for i, t in enumerate(texts) if NUMBER.match(t)]
+    pairs = [(a, b) for a, b in zip(numbers, numbers[1:]) if b == a + 1]
+    if len(numbers) == 3 and len(pairs) == 1:
+        low, high = (texts[i] for i in pairs[0])
+        if float(low) < float(high):
+            return f"{low} - {high}", set(pairs[0])
     return None, set()
 
 
+def split_percent(row):
+    """Turn a joined "7.8%" into two words."""
+    words = []
+    for word in row:
+        joined = VALUE_WITH_PERCENT.match(word[4])
+        if joined:
+            words += [(*word[:4], joined[1]), (*word[:4], "%")]
+        else:
+            words.append(word)
+    return words
+
+
 def parse_row(row):
+    row = split_percent(row)
     texts = [w[4] for w in row]
     found = match_name(texts)
     if not found:
@@ -83,7 +111,8 @@ def parse_row(row):
     if len(numbers) != 1:  # ambiguous or missing: do not guess
         return None
     value = numbers[0]
-    unit = next((UNITS[t.lower()] for t in rest_texts if t.lower() in UNITS), None)
+    units = [UNIT_MISREADS.get(t.lower(), t) for t in rest_texts]
+    unit = next((UNITS[u.lower()] for u in units if u.lower() in UNITS), None)
     return key, {
         "value": float(value[4]),
         "unit": unit,
