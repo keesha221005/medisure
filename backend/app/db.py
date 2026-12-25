@@ -1,0 +1,44 @@
+"""Database connection and tables."""
+import os
+from datetime import date, datetime
+from functools import lru_cache
+
+from sqlalchemy import ForeignKey, String, create_engine, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Report(Base):
+    __tablename__ = "reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    test_date: Mapped[date]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    results: Mapped[list["LabResult"]] = relationship(cascade="all, delete-orphan")
+
+
+class LabResult(Base):
+    __tablename__ = "lab_results"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id"))
+    test: Mapped[str] = mapped_column(String(40))
+    value: Mapped[float]
+    unit: Mapped[str] = mapped_column(String(10))
+    source: Mapped[str] = mapped_column(String(10))
+
+
+@lru_cache
+def get_engine():
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("Set the DATABASE_URL environment variable.")
+    engine = create_engine(url)
+    Base.metadata.create_all(engine)
+    return engine
+
+
+def get_session():
+    with Session(get_engine()) as session:
+        yield session

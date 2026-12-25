@@ -1,7 +1,10 @@
 """API for uploading lab reports."""
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from sqlalchemy.orm import Session
 
+from app.db import LabResult, Report, get_session
 from app.extractor import extract, open_pdf
+from app.schemas import ConfirmationIn
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PAGES = 20
@@ -34,3 +37,14 @@ def upload_report(file: UploadFile):
         raise HTTPException(422, "The PDF is damaged or could not be read.")
 
     return {"results": results, "status": "needs_confirmation"}
+
+
+@app.post("/confirmations", status_code=201)
+def save_confirmation(data: ConfirmationIn, session: Session = Depends(get_session)):
+    report = Report(
+        test_date=data.test_date,
+        results=[LabResult(**result.model_dump()) for result in data.results],
+    )
+    session.add(report)
+    session.commit()
+    return {"id": report.id, "saved": len(data.results)}

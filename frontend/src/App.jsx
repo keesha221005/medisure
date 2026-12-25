@@ -15,7 +15,9 @@ export default function App() {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [confirmed, setConfirmed] = useState(null)
+  const [saved, setSaved] = useState(null)
+  const [testDate, setTestDate] = useState('')
+  const [saving, setSaving] = useState(false)
 
   async function handleUpload(event) {
     const file = event.target.files[0]
@@ -23,7 +25,8 @@ export default function App() {
     if (!file) return
     setError('')
     setRows(null)
-    setConfirmed(null)
+    setSaved(null)
+    setTestDate('')
     setLoading(true)
     try {
       const body = new FormData()
@@ -52,7 +55,7 @@ export default function App() {
   }
 
   function updateValue(key, value) {
-    setConfirmed(null)
+    setSaved(null)
     setRows(rows.map((row) => (row.key === key ? { ...row, value } : row)))
   }
 
@@ -62,18 +65,32 @@ export default function App() {
     return row.original === '' ? 'Entered manually' : 'Edited'
   }
 
-  function handleConfirm(event) {
+  async function handleConfirm(event) {
     event.preventDefault()
-    setConfirmed(
-      rows
-        .filter((row) => row.value !== '')
-        .map((row) => ({
-          test: row.key,
-          value: Number(row.value),
-          unit: row.unit,
-          source: sourceOf(row),
-        })),
-    )
+    setError('')
+    setSaving(true)
+    const codes = { 'From report': 'report', Edited: 'edited', 'Entered manually': 'manual' }
+    const results = rows
+      .filter((row) => row.value !== '')
+      .map((row) => ({
+        test: row.key,
+        value: Number(row.value),
+        unit: row.unit,
+        source: codes[sourceOf(row)],
+      }))
+    try {
+      const response = await fetch('/api/confirmations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ test_date: testDate, results }),
+      })
+      if (!response.ok) throw new Error('Could not save. Check the date, values and API.')
+      setSaved(await response.json())
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -86,6 +103,20 @@ export default function App() {
 
       {rows && (
         <form onSubmit={handleConfirm}>
+          <p>
+            <label>
+              Test date{' '}
+              <input
+                type="date"
+                required
+                value={testDate}
+                onChange={(e) => {
+                  setTestDate(e.target.value)
+                  setSaved(null)
+                }}
+              />
+            </label>
+          </p>
           <table>
             <thead>
               <tr>
@@ -117,17 +148,16 @@ export default function App() {
               ))}
             </tbody>
           </table>
-          <button type="submit" disabled={rows.every((row) => row.value === '')}>
+          <button type="submit" disabled={saving || saved !== null || rows.every((row) => row.value === '')}>
             Confirm values
           </button>
         </form>
       )}
 
-      {confirmed && (
-        <>
-          <h2>Confirmed (not saved yet)</h2>
-          <pre>{JSON.stringify(confirmed, null, 2)}</pre>
-        </>
+      {saved && (
+        <p>
+          Saved {saved.saved} values as report #{saved.id}.
+        </p>
       )}
     </main>
   )
