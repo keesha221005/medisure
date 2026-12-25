@@ -27,10 +27,9 @@ def upload_report(file: UploadFile):
                 raise HTTPException(422, "Password-protected PDFs are not supported.")
             if doc.page_count > MAX_PAGES:
                 raise HTTPException(422, f"PDF has more than {MAX_PAGES} pages.")
-            has_text = any(page.get_text().strip() for page in doc)
-        if not has_text:
-            raise HTTPException(422, "No text found. Scanned reports are not supported yet.")
         results = extract(content)
+        if not results:
+            raise HTTPException(422, "No lab values were found in this report.")
     except HTTPException:
         raise
     except Exception:

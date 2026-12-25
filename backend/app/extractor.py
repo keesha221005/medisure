@@ -1,9 +1,11 @@
-"""Extract lab values from text-based PDF reports (scanned pages need OCR later)."""
+"""Extract lab values from PDF reports. Pages without text are read with OCR."""
 import json
 import re
 import sys
 
 import pymupdf
+
+from app.ocr import ocr_words, to_page_position
 
 ALIASES = {
     "hemoglobin": ["Hemoglobin", "Haemoglobin", "Hb"],
@@ -19,7 +21,7 @@ UNITS = {"g/dl": "g/dL", "mg/dl": "mg/dL", "%": "%", "u/l": "U/L"}
 NUMBER = re.compile(r"^\d+(\.\d+)?$")
 
 
-def group_rows(words, tolerance=3):
+def group_rows(words, tolerance):
     """Group words that sit on the same horizontal line, ordered left to right."""
     rows = []
     for word in sorted(words, key=lambda w: (w[1], w[0])):
@@ -93,12 +95,21 @@ def extract(source):
     results = {}
     with open_pdf(source) as doc:
         for page_number, page in enumerate(doc, start=1):
-            for row in group_rows(page.get_text("words")):
+            words = page.get_text("words")
+            scanned = not words
+            if scanned:
+                words, angle = ocr_words(page)
+            # OCR boxes are less regular than real text, so allow more wobble.
+            for row in group_rows(words, tolerance=6 if scanned else 3):
                 parsed = parse_row(row)
-                if parsed:
-                    key, data = parsed
-                    data["page"] = page_number
-                    results.setdefault(key, data)
+                if not parsed:
+                    continue
+                key, data = parsed
+                data["page"] = page_number
+                data["method"] = "ocr" if scanned else "text"
+                if scanned:
+                    data["bbox"] = to_page_position(data["bbox"], angle, page)
+                results.setdefault(key, data)
     return results
 
 
