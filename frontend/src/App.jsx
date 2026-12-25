@@ -44,6 +44,9 @@ export default function App() {
             reference: found?.reference ?? '',
             original: found ? String(found.value) : '',
             value: found ? String(found.value) : '',
+            fromOcr: found?.method === 'ocr',
+            lowConfidence: found?.confidence != null && found.confidence < 80,
+            checked: false,
           }
         }),
       )
@@ -56,8 +59,19 @@ export default function App() {
 
   function updateValue(key, value) {
     setSaved(null)
-    setRows(rows.map((row) => (row.key === key ? { ...row, value } : row)))
+    setRows(rows.map((row) => (row.key === key ? { ...row, value, checked: false } : row)))
   }
+
+  function setChecked(key, checked) {
+    setRows(rows.map((row) => (row.key === key ? { ...row, checked } : row)))
+  }
+
+  // Values read by OCR can be wrong, so each untouched one must be ticked.
+  function needsCheck(row) {
+    return row.fromOcr && row.value !== '' && row.value === row.original
+  }
+
+  const unchecked = rows ? rows.filter((row) => needsCheck(row) && !row.checked).length : 0
 
   function sourceOf(row) {
     if (row.value === '') return 'Not available'
@@ -125,11 +139,12 @@ export default function App() {
                 <th>Unit</th>
                 <th>Reference</th>
                 <th>Source</th>
+                <th>Checked</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.key}>
+                <tr key={row.key} className={needsCheck(row) && !row.checked ? 'warn' : ''}>
                   <td>{row.label}</td>
                   <td>
                     <input
@@ -143,12 +158,32 @@ export default function App() {
                   </td>
                   <td>{row.unit}</td>
                   <td>{row.reference}</td>
-                  <td>{sourceOf(row)}</td>
+                  <td>
+                    {sourceOf(row)}
+                    {needsCheck(row) && row.lowConfidence && (
+                      <strong className="error"> (hard to read)</strong>
+                    )}
+                  </td>
+                  <td>
+                    {needsCheck(row) && (
+                      <input
+                        type="checkbox"
+                        aria-label={`I checked ${row.label} against the report`}
+                        checked={row.checked}
+                        onChange={(e) => setChecked(row.key, e.target.checked)}
+                      />
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <button type="submit" disabled={saving || saved !== null || rows.every((row) => row.value === '')}>
+          {unchecked > 0 && (
+            <p className="error">
+              This report was scanned. Compare each highlighted value with the original and tick it ({unchecked} left).
+            </p>
+          )}
+          <button type="submit" disabled={saving || saved !== null || unchecked > 0 || rows.every((row) => row.value === '')}>
             Confirm values
           </button>
         </form>

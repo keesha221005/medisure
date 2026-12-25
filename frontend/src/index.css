@@ -5,3 +5,4 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; }
 td input { width: 100px; padding: 4px; }
 button { padding: 8px 16px; }
 .error { color: #b91c1c; }
+.warn { background: #fef3c7; }

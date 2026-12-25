@@ -91,7 +91,7 @@ def split_percent(row):
     for word in row:
         joined = VALUE_WITH_PERCENT.match(word[4])
         if joined:
-            words += [(*word[:4], joined[1]), (*word[:4], "%")]
+            words += [(*word[:4], joined[1], *word[5:]), (*word[:4], "%", *word[5:])]
         else:
             words.append(word)
     return words
@@ -118,6 +118,8 @@ def parse_row(row):
         "unit": unit,
         "reference": reference,
         "bbox": [round(c) for c in value[:4]],
+        # OCR words have 6 fields, the last being Tesseract's confidence (0-100).
+        "confidence": value[5] if len(value) == 6 else None,
     }
 
 
