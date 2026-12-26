@@ -36,6 +36,7 @@ pip install -r backend\requirements.txt
 $env:DATABASE_URL = "postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/medisure"
 $env:SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
 uvicorn app.main:app --app-dir backend --reload
+alembic -c backend\alembic.ini upgrade head
 ```
 
 In a second terminal:
@@ -77,7 +78,6 @@ The extraction rules were tuned on these same reports, so real-world accuracy is
 - OCR can misread numbers, so values must be verified
 - No login rate limiting or password reset
 - No consent record or audit log yet
-- No database migrations yet
 
 ## Planned
 
