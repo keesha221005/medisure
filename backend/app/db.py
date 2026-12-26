@@ -19,6 +19,15 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(12))
 
 
+class Consent(Base):
+    __tablename__ = "consents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    version: Mapped[str] = mapped_column(String(20))
+    given_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    withdrawn_at: Mapped[datetime | None]
+
+
 class Report(Base):
     __tablename__ = "reports"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -43,9 +52,7 @@ def get_engine():
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("Set the DATABASE_URL environment variable.")
-    engine = create_engine(url)
-    Base.metadata.create_all(engine)
-    return engine
+    return create_engine(url)  # tables are created by Alembic migrations
 
 
 def get_session():

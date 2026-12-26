@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getToken, setToken } from './api'
 import App from './App'
+import ConsentGate from './ConsentGate'
 
 export default function Root() {
   const [loggedIn, setLoggedIn] = useState(Boolean(getToken()))
@@ -9,7 +10,13 @@ export default function Root() {
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
 
-  if (loggedIn) return <App />
+  if (loggedIn) {
+    return (
+      <ConsentGate>
+        <App />
+      </ConsentGate>
+    )
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()

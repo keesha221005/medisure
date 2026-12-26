@@ -35,7 +35,10 @@ def client(monkeypatch):
 
 def login(client, email, password=PASSWORD):
     response = client.post("/auth/login", data={"username": email, "password": password})
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    version = client.get("/consent", headers=headers).json()["version"]
+    client.post("/consent", json={"version": version}, headers=headers)
+    return headers
 
 
 def register(client, email, **extra):

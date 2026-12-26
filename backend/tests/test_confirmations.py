@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.auth import current_user  # noqa: E402
+from app.consent import require_consent  # noqa: E402
 from app.db import Base, LabResult, User, get_session  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -26,7 +26,7 @@ def override_session():
 def client():
     Base.metadata.create_all(engine)
     app.dependency_overrides[get_session] = override_session
-    app.dependency_overrides[current_user] = lambda: User(id=1, role="customer")
+    app.dependency_overrides[require_consent] = lambda: User(id=1, role="customer")
     yield TestClient(app)
     app.dependency_overrides.clear()
     Base.metadata.drop_all(engine)

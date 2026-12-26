@@ -4,7 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import current_user, router as auth_router
-from app.db import LabResult, Report, User, get_session
+from app.consent import require_consent, router as consent_router
+from app.db import Consent, LabResult, Report, User, get_session
 from app.extractor import extract, open_pdf
 from app.schemas import ConfirmationIn
 
@@ -13,10 +14,11 @@ MAX_PAGES = 20
 
 app = FastAPI(title="MediSure AI")
 app.include_router(auth_router)
+app.include_router(consent_router)
 
 
 @app.post("/reports")
-def upload_report(file: UploadFile, user: User = Depends(current_user)):
+def upload_report(file: UploadFile, user: User = Depends(require_consent)):
     content = file.file.read(MAX_BYTES + 1)
     if len(content) > MAX_BYTES:
         raise HTTPException(413, "File is larger than 5 MB.")
@@ -44,7 +46,7 @@ def upload_report(file: UploadFile, user: User = Depends(current_user)):
 @app.post("/confirmations", status_code=201)
 def save_confirmation(
     data: ConfirmationIn,
-    user: User = Depends(current_user),
+    user: User = Depends(require_consent),
     session: Session = Depends(get_session),
 ):
     report = Report(
@@ -62,4 +64,8 @@ def list_reports(user: User = Depends(current_user), session: Session = Depends(
     query = select(Report).order_by(Report.id)
     if user.role != "underwriter":
         query = query.where(Report.user_id == user.id)
+    else:
+        # Underwriters only see customers whose consent is still active.
+        consented = select(Consent.user_id).where(Consent.withdrawn_at.is_(None))
+        query = query.where(Report.user_id.in_(consented))
     return [{"id": r.id, "test_date": r.test_date} for r in session.scalars(query)]
