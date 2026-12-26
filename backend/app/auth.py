@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.audit import record
 from app.db import User, get_session
 
 TOKEN_MINUTES = 30
@@ -37,6 +38,8 @@ def create_user(session, email, password, role):
     user = User(email=email.strip().lower(), password_hash=hasher.hash(password), role=role)
     session.add(user)
     try:
+        session.flush()  # assigns user.id
+        record(session, "account_created", user.id, f"role={role}")
         session.commit()
     except IntegrityError:
         session.rollback()
@@ -54,13 +57,18 @@ def register(data: RegisterIn, session: Session = Depends(get_session)):
 @router.post("/login")
 def login(form: OAuth2PasswordRequestForm = Depends(), session: Session = Depends(get_session)):
     user = session.scalar(select(User).where(User.email == form.username.strip().lower()))
+    known_id = user.id if user else None
     try:
         # Check a dummy hash for unknown emails so both cases take similar time.
         hasher.verify(user.password_hash if user else DUMMY_HASH, form.password)
     except Argon2Error:
         user = None
     if not user:
+        record(session, "login_failed", known_id)
+        session.commit()
         raise HTTPException(401, "Wrong email or password.")
+    record(session, "login", user.id)
+    session.commit()
     expires = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_MINUTES)
     token = jwt.encode({"sub": str(user.id), "exp": expires}, secret_key(), algorithm="HS256")
     return {"access_token": token, "token_type": "bearer", "role": user.role}

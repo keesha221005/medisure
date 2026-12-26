@@ -3,9 +3,10 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.audit import record
 from app.auth import current_user, router as auth_router
 from app.consent import require_consent, router as consent_router
-from app.db import Consent, LabResult, Report, User, get_session
+from app.db import AuditEvent, Consent, LabResult, Report, User, get_session
 from app.extractor import extract, open_pdf
 from app.schemas import ConfirmationIn
 
@@ -55,6 +56,8 @@ def save_confirmation(
         results=[LabResult(**result.model_dump()) for result in data.results],
     )
     session.add(report)
+    session.flush()  # assigns report.id
+    record(session, "report_saved", user.id, f"report_id={report.id}")
     session.commit()
     return {"id": report.id, "saved": len(data.results)}
 
@@ -68,4 +71,18 @@ def list_reports(user: User = Depends(current_user), session: Session = Depends(
         # Underwriters only see customers whose consent is still active.
         consented = select(Consent.user_id).where(Consent.withdrawn_at.is_(None))
         query = query.where(Report.user_id.in_(consented))
-    return [{"id": r.id, "test_date": r.test_date} for r in session.scalars(query)]
+    reports = [{"id": r.id, "test_date": r.test_date} for r in session.scalars(query)]
+    record(session, "reports_viewed", user.id, "report_ids=" + ",".join(str(r["id"]) for r in reports))
+    session.commit()
+    return reports
+
+
+@app.get("/audit")
+def list_audit_events(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    if user.role != "underwriter":
+        raise HTTPException(403, "Only underwriters can read the audit log.")
+    query = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(100)
+    return [
+        {"at": e.created_at, "user_id": e.user_id, "action": e.action, "detail": e.detail}
+        for e in session.scalars(query)
+    ]

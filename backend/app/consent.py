@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.audit import record
 from app.auth import current_user
 from app.db import Consent, User, get_session
 
@@ -54,6 +55,7 @@ def give_consent(data: ConsentIn, user: User = Depends(current_user), session: S
         raise HTTPException(409, "The notice has changed. Reload and read it again.")
     if not active_consent(session, user.id):
         session.add(Consent(user_id=user.id, version=VERSION))
+        record(session, "consent_given", user.id, f"version={VERSION}")
         session.commit()
     return {"given": True}
 
@@ -66,5 +68,6 @@ def withdraw_consent(user: User = Depends(current_user), session: Session = Depe
         .where(Consent.user_id == user.id, Consent.withdrawn_at.is_(None))
         .values(withdrawn_at=datetime.now(timezone.utc))
     )
+    record(session, "consent_withdrawn", user.id)
     session.commit()
     return {"given": False}
