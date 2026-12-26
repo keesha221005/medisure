@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiFetch, logout } from './api'
 
 const TESTS = [
   ['hemoglobin', 'Hemoglobin', 'g/dL'],
@@ -31,7 +32,7 @@ export default function App() {
     try {
       const body = new FormData()
       body.append('file', file)
-      const response = await fetch('/api/reports', { method: 'POST', body })
+      const response = await apiFetch('/reports', { method: 'POST', body })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.detail || 'Upload failed. Is the API running?')
       setRows(
@@ -93,7 +94,7 @@ export default function App() {
         source: codes[sourceOf(row)],
       }))
     try {
-      const response = await fetch('/api/confirmations', {
+      const response = await apiFetch('/confirmations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ test_date: testDate, results }),
@@ -110,6 +111,9 @@ export default function App() {
   return (
     <main>
       <h1>MediSure AI</h1>
+      <button type="button" onClick={logout}>
+        Log out
+      </button>
       <p>Upload a lab report (PDF), check each value, then confirm.</p>
       <input type="file" accept="application/pdf" onChange={handleUpload} disabled={loading} />
       {loading && <p>Reading report…</p>}

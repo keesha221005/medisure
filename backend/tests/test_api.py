@@ -2,13 +2,22 @@ import sys
 from pathlib import Path
 
 import pymupdf
+import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.auth import current_user  # noqa: E402
 from app.main import MAX_BYTES, app  # noqa: E402
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def logged_in():
+    app.dependency_overrides[current_user] = lambda: None
+    yield
+    app.dependency_overrides.clear()
 
 
 def upload(content):

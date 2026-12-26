@@ -1,8 +1,10 @@
 """API for uploading lab reports."""
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import LabResult, Report, get_session
+from app.auth import current_user, router as auth_router
+from app.db import LabResult, Report, User, get_session
 from app.extractor import extract, open_pdf
 from app.schemas import ConfirmationIn
 
@@ -10,10 +12,11 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_PAGES = 20
 
 app = FastAPI(title="MediSure AI")
+app.include_router(auth_router)
 
 
 @app.post("/reports")
-def upload_report(file: UploadFile):
+def upload_report(file: UploadFile, user: User = Depends(current_user)):
     content = file.file.read(MAX_BYTES + 1)
     if len(content) > MAX_BYTES:
         raise HTTPException(413, "File is larger than 5 MB.")
@@ -39,11 +42,24 @@ def upload_report(file: UploadFile):
 
 
 @app.post("/confirmations", status_code=201)
-def save_confirmation(data: ConfirmationIn, session: Session = Depends(get_session)):
+def save_confirmation(
+    data: ConfirmationIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
     report = Report(
+        user_id=user.id,  # taken from the token, never from the request body
         test_date=data.test_date,
         results=[LabResult(**result.model_dump()) for result in data.results],
     )
     session.add(report)
     session.commit()
     return {"id": report.id, "saved": len(data.results)}
+
+
+@app.get("/reports")
+def list_reports(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    query = select(Report).order_by(Report.id)
+    if user.role != "underwriter":
+        query = query.where(Report.user_id == user.id)
+    return [{"id": r.id, "test_date": r.test_date} for r in session.scalars(query)]
